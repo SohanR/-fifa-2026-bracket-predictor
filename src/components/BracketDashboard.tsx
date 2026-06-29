@@ -1,6 +1,6 @@
 import { DragDropContext, Draggable, Droppable, type DropResult } from "@hello-pangea/dnd";
 import clsx from "clsx";
-import { RotateCcw, Shield } from "lucide-react";
+import { ExternalLink, GitFork, Github, Mail, RotateCcw, Shield, Star, UserRound } from "lucide-react";
 import { useEffect, useMemo, type KeyboardEvent } from "react";
 import { LiveBanner } from "./LiveBanner";
 import { MatchCard } from "./MatchCard";
@@ -392,6 +392,77 @@ export function BracketDashboard() {
               )}
             </Droppable>
           </section>
+
+          <footer className="border border-white/10 bg-pitch-950/78 p-4 shadow-glow">
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+              <div>
+                <p className="text-xs font-black uppercase tracking-[0.18em] text-gold-300">Project Credit</p>
+                <h2 className="mt-1 flex flex-wrap items-center gap-2 text-xl font-black text-white">
+                  <UserRound className="h-5 w-5 text-gold-300" />
+                  Made by Md Mizanur Rahman
+                </h2>
+                <p className="mt-2 max-w-3xl text-sm leading-6 text-white/60">
+                  If this FIFA 2026 bracket predictor helps you, please support the project with a GitHub star.
+                  Anyone can contribute: fork the repository, improve the tracker, and open a pull request.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2 lg:justify-end">
+                <a
+                  href="mailto:sohanjs.bd@gmail.com"
+                  className="inline-flex h-10 items-center gap-2 rounded border border-white/10 bg-white/[0.045] px-3 text-sm font-bold text-white/75 transition hover:bg-white/10 hover:text-white"
+                >
+                  <Mail className="h-4 w-4" />
+                  Email
+                </a>
+                <a
+                  href="https://github.com/SohanR"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-10 items-center gap-2 rounded border border-white/10 bg-white/[0.045] px-3 text-sm font-bold text-white/75 transition hover:bg-white/10 hover:text-white"
+                >
+                  <Github className="h-4 w-4" />
+                  GitHub
+                </a>
+                <a
+                  href="https://www.linkedin.com/in/mizanurrahman"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-10 items-center gap-2 rounded border border-white/10 bg-white/[0.045] px-3 text-sm font-bold text-white/75 transition hover:bg-white/10 hover:text-white"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  LinkedIn
+                </a>
+                <a
+                  href="https://mrsohan.netlify.app/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-10 items-center gap-2 rounded border border-white/10 bg-white/[0.045] px-3 text-sm font-bold text-white/75 transition hover:bg-white/10 hover:text-white"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  Portfolio
+                </a>
+                <a
+                  href="https://github.com/SohanR/fifa-2026-bracket-predictor"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-10 items-center gap-2 rounded border border-gold-300/40 bg-gold-300 px-3 text-sm font-black text-black transition hover:bg-gold-400"
+                >
+                  <Star className="h-4 w-4" />
+                  Star
+                </a>
+                <a
+                  href="https://github.com/SohanR/fifa-2026-bracket-predictor/fork"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-10 items-center gap-2 rounded border border-emerald-300/30 bg-emerald-300/12 px-3 text-sm font-black text-emerald-100 transition hover:bg-emerald-300/20"
+                >
+                  <GitFork className="h-4 w-4" />
+                  Fork
+                </a>
+              </div>
+            </div>
+          </footer>
         </main>
       </div>
     </DragDropContext>

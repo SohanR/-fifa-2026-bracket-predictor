@@ -15,16 +15,33 @@ const formatTeamName = (teamId: string | undefined, fallback: string | undefined
   return fallback ?? "TBD";
 };
 
+const localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 const formatKickoff = (kickoffAt?: string) => {
   if (!kickoffAt) return "Time TBD";
   const date = new Date(kickoffAt);
   if (Number.isNaN(date.getTime())) return kickoffAt;
 
   return new Intl.DateTimeFormat(undefined, {
+    weekday: "short",
     month: "short",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
+    timeZoneName: "short",
+  }).format(date);
+};
+
+const formatUpdatedAt = (value?: string) => {
+  if (!value) return undefined;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+
+  return new Intl.DateTimeFormat(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    timeZoneName: "short",
   }).format(date);
 };
 
@@ -38,6 +55,13 @@ const scoreText = (match?: Match) => {
     return "vs";
   }
   return `${match.score.home} - ${match.score.away}`;
+};
+
+const scoreLabel = (match?: Match) => {
+  if (!match) return "No match selected";
+  if (match.status === "LIVE" || match.status === "HALFTIME") return "Live score";
+  if (match.status === "FINISHED") return "Final score";
+  return "Scheduled";
 };
 
 export function LiveBanner({
@@ -77,15 +101,19 @@ export function LiveBanner({
 
           <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-center">
             <h1 className="truncate text-2xl font-black text-white md:text-4xl">{homeName}</h1>
-            <div className="w-fit rounded border border-white/15 bg-white/10 px-4 py-2 text-xl font-black text-white">
-              {scoreText(upcomingMatch)}
+            <div className="w-fit rounded border border-white/15 bg-white/10 px-4 py-2 text-center">
+              <div className="text-xl font-black text-white">{scoreText(upcomingMatch)}</div>
+              <div className="text-[0.65rem] font-black uppercase tracking-[0.14em] text-white/45">
+                {scoreLabel(upcomingMatch)}
+              </div>
             </div>
             <h2 className="truncate text-2xl font-black text-white md:text-right md:text-4xl">{awayName}</h2>
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-white/60">
-            <span>{formatKickoff(upcomingMatch?.kickoffAt)}</span>
-            {lastFetchedAt ? <span>Updated {formatKickoff(lastFetchedAt)}</span> : null}
+            <span>Local kickoff: {formatKickoff(upcomingMatch?.kickoffAt)}</span>
+            <span>Timezone: {localTimeZone}</span>
+            {lastFetchedAt ? <span>Updated {formatUpdatedAt(lastFetchedAt)}</span> : null}
             {error ? <span className="text-red-300">{error}</span> : null}
           </div>
         </div>

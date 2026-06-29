@@ -51,6 +51,25 @@ type JsonObject = Record<string, unknown>;
 const isRecord = (value: unknown): value is JsonObject =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+const STADIUM_TIME_ZONES: Record<string, string> = {
+  "1": "America/Mexico_City",
+  "2": "America/Mexico_City",
+  "3": "America/Monterrey",
+  "4": "America/Chicago",
+  "5": "America/Chicago",
+  "6": "America/Chicago",
+  "7": "America/New_York",
+  "8": "America/New_York",
+  "9": "America/New_York",
+  "10": "America/New_York",
+  "11": "America/New_York",
+  "12": "America/Toronto",
+  "13": "America/Vancouver",
+  "14": "America/Los_Angeles",
+  "15": "America/Los_Angeles",
+  "16": "America/Los_Angeles",
+};
+
 const asArray = (value: unknown): unknown[] => {
   if (Array.isArray(value)) return value;
   if (!isRecord(value)) return [];
@@ -89,6 +108,47 @@ const numberValue = (source: unknown, keys: string[]): number | undefined => {
   return undefined;
 };
 
+const offsetInMilliseconds = (date: Date, timeZone: string): number => {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  const asUtc = Date.UTC(
+    Number(values.year),
+    Number(values.month) - 1,
+    Number(values.day),
+    Number(values.hour),
+    Number(values.minute),
+    Number(values.second),
+  );
+
+  return asUtc - date.getTime();
+};
+
+const zonedDateTimeToUtcIso = (
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+  timeZone: string,
+): string => {
+  const utcGuess = new Date(Date.UTC(year, month - 1, day, hour, minute));
+  const offset = offsetInMilliseconds(utcGuess, timeZone);
+  const corrected = new Date(utcGuess.getTime() - offset);
+  const secondOffset = offsetInMilliseconds(corrected, timeZone);
+
+  return new Date(utcGuess.getTime() - secondOffset).toISOString();
+};
+
 const normalizeStatus = (value: unknown): MatchStatus => {
   const status = String(value ?? "").toLowerCase();
   if (["live", "in_play", "playing", "first_half", "second_half"].includes(status)) return "LIVE";
@@ -125,13 +185,31 @@ const normalizeStage = (source: unknown, matchNumber?: number): TournamentStage 
 };
 
 const normalizeDate = (source: unknown): string | undefined => {
+  const localDate = read(source, ["local_date"]);
+  if (typeof localDate === "string") {
+    const match = localDate.match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})$/);
+    const stadiumId = stringValue(source, ["stadium_id", "stadiumId"]);
+    const timeZone = STADIUM_TIME_ZONES[stadiumId];
+
+    if (match && timeZone) {
+      const [, month, day, year, hour, minute] = match;
+      return zonedDateTimeToUtcIso(
+        Number(year),
+        Number(month),
+        Number(day),
+        Number(hour),
+        Number(minute),
+        timeZone,
+      );
+    }
+  }
+
   const value = read(source, [
     "kickoffAt",
     "date",
     "datetime",
     "matchDate",
     "match_date",
-    "local_date",
     "time",
     "utcDate",
   ]);
