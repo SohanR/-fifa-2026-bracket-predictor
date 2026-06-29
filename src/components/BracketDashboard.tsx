@@ -8,6 +8,7 @@ import { useBracketStore } from "../stores/useBracketStore";
 import type { BracketMatch, BracketRound, TeamId } from "../types";
 
 const BRACKET_ROUNDS: BracketRound[] = ["ROUND_OF_32", "ROUND_OF_16", "QUARTER_FINAL", "SEMI_FINAL", "FINAL"];
+const SIDE_ROUNDS: BracketRound[] = ["ROUND_OF_32", "ROUND_OF_16", "QUARTER_FINAL", "SEMI_FINAL"];
 
 const roundTitle: Record<BracketRound, string> = {
   ROUND_OF_32: "Round of 32",
@@ -17,12 +18,28 @@ const roundTitle: Record<BracketRound, string> = {
   FINAL: "Final",
 };
 
-const roundLayout: Record<BracketRound, { column: number; rowSpan: number }> = {
-  ROUND_OF_32: { column: 1, rowSpan: 1 },
-  ROUND_OF_16: { column: 2, rowSpan: 2 },
-  QUARTER_FINAL: { column: 3, rowSpan: 4 },
-  SEMI_FINAL: { column: 4, rowSpan: 8 },
-  FINAL: { column: 5, rowSpan: 16 },
+const roundLayout: Record<BracketRound, { rowSpan: number }> = {
+  ROUND_OF_32: { rowSpan: 1 },
+  ROUND_OF_16: { rowSpan: 2 },
+  QUARTER_FINAL: { rowSpan: 4 },
+  SEMI_FINAL: { rowSpan: 8 },
+  FINAL: { rowSpan: 8 },
+};
+
+const leftColumns: Record<BracketRound, number> = {
+  ROUND_OF_32: 1,
+  ROUND_OF_16: 2,
+  QUARTER_FINAL: 3,
+  SEMI_FINAL: 4,
+  FINAL: 5,
+};
+
+const rightColumns: Record<BracketRound, number> = {
+  ROUND_OF_32: 9,
+  ROUND_OF_16: 8,
+  QUARTER_FINAL: 7,
+  SEMI_FINAL: 6,
+  FINAL: 5,
 };
 
 const parseSlotDrop = (droppableId: string) => {
@@ -44,9 +61,13 @@ const sortByMatchNumber = (a: BracketMatch, b: BracketMatch) => {
   return aIndex - bIndex;
 };
 
-const createVisualRounds = (
+const createSplitVisualRounds = (
   bracketByRound: Record<BracketRound, BracketMatch[]>,
-): Record<BracketRound, BracketMatch[]> => {
+): {
+  left: Record<BracketRound, BracketMatch[]>;
+  right: Record<BracketRound, BracketMatch[]>;
+  final?: BracketMatch;
+} => {
   const sourcesByTarget = Object.values(bracketByRound)
     .flat()
     .reduce<Record<string, BracketMatch[]>>((acc, match) => {
@@ -63,16 +84,47 @@ const createVisualRounds = (
   };
 
   const final = bracketByRound.FINAL[0];
-  if (!final) return bracketByRound;
+  const emptySide = {
+    ROUND_OF_32: [],
+    ROUND_OF_16: [],
+    QUARTER_FINAL: [],
+    SEMI_FINAL: [],
+    FINAL: [],
+  } as Record<BracketRound, BracketMatch[]>;
 
-  return BRACKET_ROUNDS.reduce(
-    (acc, round) => {
-      const ordered = collectRound(final, round);
-      acc[round] = ordered.length === bracketByRound[round].length ? ordered : bracketByRound[round];
-      return acc;
-    },
-    {} as Record<BracketRound, BracketMatch[]>,
-  );
+  if (!final) return { left: emptySide, right: emptySide };
+
+  const semifinalRoots = sourcesByTarget[final.id] ?? [];
+  const buildSide = (root: BracketMatch | undefined): Record<BracketRound, BracketMatch[]> => {
+    if (!root) return emptySide;
+
+    return SIDE_ROUNDS.reduce(
+      (acc, round) => {
+        acc[round] = collectRound(root, round);
+        return acc;
+      },
+      { ...emptySide },
+    );
+  };
+
+  const left = buildSide(semifinalRoots[0]);
+  const right = buildSide(semifinalRoots[1]);
+
+  if (left.ROUND_OF_32.length !== 8 || right.ROUND_OF_32.length !== 8) {
+    return BRACKET_ROUNDS.reduce(
+      (acc, round) => {
+        const matches = bracketByRound[round];
+        if (round === "FINAL") return acc;
+        const half = Math.ceil(matches.length / 2);
+        acc.left[round] = matches.slice(0, half);
+        acc.right[round] = matches.slice(half);
+        return acc;
+      },
+      { left: { ...emptySide }, right: { ...emptySide }, final },
+    );
+  }
+
+  return { left, right, final };
 };
 
 export function BracketDashboard() {
@@ -122,7 +174,7 @@ export function BracketDashboard() {
     return rounds;
   }, [bracket]);
 
-  const visualBracketByRound = useMemo(() => createVisualRounds(bracketByRound), [bracketByRound]);
+  const splitBracket = useMemo(() => createSplitVisualRounds(bracketByRound), [bracketByRound]);
 
   const bannerMatch = upcomingMatch ? matches[upcomingMatch.matchId] : undefined;
 
@@ -152,26 +204,36 @@ export function BracketDashboard() {
   const nextLabel = (match: BracketMatch) =>
     match.nextMatchId && bracket[match.nextMatchId] ? bracket[match.nextMatchId].label : undefined;
 
-  const renderBracketMatch = (match: BracketMatch, index: number) => {
+  const renderBracketMatch = (match: BracketMatch, index: number, side: "left" | "right" | "center") => {
     const layout = roundLayout[match.round];
+    const column = side === "right" ? rightColumns[match.round] : leftColumns[match.round];
     const rowStart = index * layout.rowSpan + 1;
+    const pointsRight = side !== "right";
 
     return (
       <div
         key={match.id}
         className="relative flex items-center"
         style={{
-          gridColumn: layout.column,
+          gridColumn: column,
           gridRow: `${rowStart} / span ${layout.rowSpan}`,
         }}
       >
-        {match.round !== "FINAL" ? (
-          <span className="pointer-events-none absolute left-[13rem] right-[-1.35rem] top-1/2 h-px bg-gold-300/35">
+        {match.round !== "FINAL" && pointsRight ? (
+          <span className="pointer-events-none absolute left-[13rem] right-[-1.15rem] top-1/2 h-px bg-gold-300/35">
             <span className="absolute right-0 top-1/2 h-2 w-2 -translate-y-1/2 rotate-45 border-r border-t border-gold-300/60" />
           </span>
         ) : null}
-        {match.round !== "ROUND_OF_32" ? (
+        {match.round !== "FINAL" && !pointsRight ? (
+          <span className="pointer-events-none absolute left-[-1.15rem] right-[13rem] top-1/2 h-px bg-gold-300/35">
+            <span className="absolute left-0 top-1/2 h-2 w-2 -translate-y-1/2 -rotate-[135deg] border-r border-t border-gold-300/60" />
+          </span>
+        ) : null}
+        {match.round !== "ROUND_OF_32" && pointsRight ? (
           <span className="pointer-events-none absolute left-[-1.35rem] top-1/2 h-px w-5 bg-white/15" />
+        ) : null}
+        {match.round !== "ROUND_OF_32" && !pointsRight ? (
+          <span className="pointer-events-none absolute right-[-1.35rem] top-1/2 h-px w-5 bg-white/15" />
         ) : null}
         <MatchCard
           match={match}
@@ -216,23 +278,37 @@ export function BracketDashboard() {
           </section>
 
           <section className="overflow-x-auto border border-white/10 bg-black/20 p-3">
-            <div className="min-w-[74rem]">
-              <div className="mb-2 grid grid-cols-5 gap-5">
-                {BRACKET_ROUNDS.map((round) => (
+            <div className="min-w-[136rem]">
+              <div className="mb-2 grid grid-cols-9 gap-5">
+                {[
+                  "ROUND_OF_32",
+                  "ROUND_OF_16",
+                  "QUARTER_FINAL",
+                  "SEMI_FINAL",
+                  "FINAL",
+                  "SEMI_FINAL",
+                  "QUARTER_FINAL",
+                  "ROUND_OF_16",
+                  "ROUND_OF_32",
+                ].map((round, index) => (
                   <h2
-                    key={round}
+                    key={`${round}-${index}`}
                     className={clsx(
                       "text-xs font-black uppercase tracking-[0.18em]",
                       round === "FINAL" ? "text-gold-300" : "text-white/45",
                     )}
                   >
-                    {roundTitle[round]}
+                    {roundTitle[round as BracketRound]}
                   </h2>
                 ))}
               </div>
-              <div className="grid grid-cols-[13rem_13rem_13rem_13rem_13rem] grid-rows-[repeat(16,7.85rem)] gap-x-5">
-                {BRACKET_ROUNDS.flatMap((round) =>
-                  visualBracketByRound[round].map((match, index) => renderBracketMatch(match, index)),
+              <div className="grid grid-cols-[13rem_13rem_13rem_13rem_13rem_13rem_13rem_13rem_13rem] grid-rows-[repeat(8,7.85rem)] gap-x-5">
+                {SIDE_ROUNDS.flatMap((round) =>
+                  splitBracket.left[round].map((match, index) => renderBracketMatch(match, index, "left")),
+                )}
+                {splitBracket.final ? renderBracketMatch(splitBracket.final, 0, "center") : null}
+                {SIDE_ROUNDS.flatMap((round) =>
+                  splitBracket.right[round].map((match, index) => renderBracketMatch(match, index, "right")),
                 )}
               </div>
             </div>
